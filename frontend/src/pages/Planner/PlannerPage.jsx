@@ -39,6 +39,13 @@ export default function PlannerPage() {
   const [adding, setAdding] = useState(false);
   const [deletingExam, setDeletingExam] = useState(null);
   const [notice, setNotice] = useState('');
+  // 플래너에 있는 동안만 두 손가락 가로 스와이프로 뒤로·앞으로 가기를 막는다 (타임라인 넘기기와 겹치지 않게)
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.add('is-planner-page');
+    return () => root.classList.remove('is-planner-page');
+  }, []);
+
   const reloadAll = () => {
     setExamsVersion((version) => version + 1);
     setScheduleVersion((version) => version + 1);
@@ -148,20 +155,21 @@ export default function PlannerPage() {
           {error && <p className="planner__error">{error}</p>}
           {notice && <p className="planner__error">{notice}</p>}
 
-          {/* 메모: 자격증을 바꾸면 key가 바뀌어 새로 불러온다 */}
+          {/* 드롭다운에서 자격증을 바꾸면 바뀌는 것: 잔여일자·시험일(상단 바)과 메모. 메모는 key가 바뀌어 새로 불러온다 */}
           {selected && <MemoPanel key={selected.id} targetExamId={selected.id} name={selected.jmfldnm} />}
 
-          {/* 타임라인: 작은 캘린더에서 고른 날짜가 화면에 없으면 그 날짜가 있는 주로 이동한다 */}
+          {/* 타임라인: 목표 자격증마다 한 줄 (드롭다운 선택은 이름 칸 강조만). 작은 캘린더에서 고른 날짜가 화면에 없으면 그 주로 이동 */}
           <Timeline
-            targetExam={selected}
+            targetExams={targetExams}
+            selectedId={selectedId}
             refreshKey={scheduleVersion}
-            examColors={targetExams.map((exam) => exam.display_color)}
             selectedDate={selectedDate}
             calendarPick={calendarPick}
             onSelectDate={setSelectedDate}
             onExamChanged={() => setExamsVersion((version) => version + 1)}
             onScheduleChanged={() => setScheduleVersion((version) => version + 1)}
             onAddExam={() => setAdding(true)}
+            onDeleteExam={setDeletingExam}
           />
         </div>
 
