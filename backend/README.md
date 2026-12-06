@@ -108,9 +108,9 @@
 │  └─ 📄 UserController.java              /api/v1/users/me (조회·수정·탈퇴 신청·철회)
 ├─ 📁 service/
 │  ├─ 📄 UserService.java                 회원정보 조회·수정·재검증
-│  └─ 📄 WithdrawalService.java           탈퇴 대기·철회 (현재 비밀번호 확인, 모든 기기 로그아웃)
+│  └─ 📄 WithdrawalService.java           탈퇴 대기·철회 (현재 비밀번호 확인, 모든 기기 로그아웃)·유예 끝난 계정 정리
 ├─ 📁 scheduler/
-│  └─ 📄 WithdrawalCleanupScheduler.java  매일 04:00 실행. 7일 유예 끝난 계정 정리(삭제·비식별)는 구현 전
+│  └─ 📄 WithdrawalCleanupScheduler.java  매일 04:00 실행. 7일 유예 끝난 계정 정리 (합격수기·닉네임만 남기고 개인 데이터 삭제·개인정보 비식별)
 ├─ 📁 repository/
 │  ├─ 📄 UserRepository.java
 │  ├─ 📄 UserCertificateRepository.java
@@ -223,7 +223,7 @@
 
 📁 targetexam/  [박준성]                   목표 자격증·목표 시험일                         CF-03-03, CF-04-04~06·09~11
 ├─ 📁 controller/  📄 TargetExamController.java     /api/v1/target-exams
-├─ 📁 service/     📄 TargetExamService.java        추가·수정(시험 회차·시험일·색상, 색은 다른 목표·개인 일정과 중복 금지)·삭제(일정·메모 같이)·AI 플랜용 목표 자동 추가(안 쓰는 색)
+├─ 📁 service/     📄 TargetExamService.java        추가·수정(시험 회차·시험일·색상, 색은 다른 목표·개인 일정과 중복 금지, 중복·색·개수는 목록을 한 번 읽어 메모리에서 검사)·삭제(일정·메모 같이)·AI 플랜용 목표 자동 추가(안 쓰는 색)
 ├─ 📁 repository/  📄 TargetExamRepository.java
 ├─ 📁 entity/      📄 TargetExam.java               target_exams
 └─ 📁 dto/
@@ -237,8 +237,8 @@
 │  └─ 📄 DailyIdiomController.java        GET /api/v1/daily-idiom (오늘의 사자성어, 로그인 무관)  CF-04-19
 ├─ 📁 service/
 │  ├─ 📄 PlannerService.java              타임라인 조회·일정바·세부 일정·개인 일정 등록·수정·삭제(같은 자격증 기간 겹침 금지·개인 일정 같은 날 5개까지), 그날의 일정(일정바 제목 + 그날 세부 일정, 목표 자격증 시험일 표시, 개인 일정 → 자격증 순·시험일 자격증 맨 위), AI 플랜 저장(그 자격증 일정 전체 교체)
-│  ├─ 📄 ScheduleLimitValidator.java      목표 자격증 최대 5개 + 개인 일정 1개 (targetexam도 사용)  CF-04-16
-│  └─ 📄 DailyIdiomService.java           오늘의 사자성어 (기준일부터 1~50번 하루 1개씩 순환, etl daily_idiom 이식)  CF-04-19
+│  ├─ 📄 ScheduleLimitValidator.java      목표 자격증 최대 5개 + 개인 일정 1개 (targetexam도 사용, 이미 읽은 개수로도 검사)  CF-04-16
+│  └─ 📄 DailyIdiomService.java           오늘의 사자성어 (기준일부터 1~50번 하루 1개씩 순환, etl daily_idiom 이식, 처음 한 번만 읽어 메모리에 둠)  CF-04-19
 ├─ 📁 repository/
 │  ├─ 📄 PlannerRepository.java
 │  ├─ 📄 PersonalScheduleRepository.java
@@ -273,7 +273,7 @@
 ├─ 📁 controller/  📄 AiPlannerController.java      POST /api/v1/ai-planner
 ├─ 📁 service/
 │  ├─ 📄 AiPlannerService.java            진입 검사·Qwen 초안 요청·저장(그 자격증 일정 전체 교체), 과목 최대 5개
-│  ├─ 📄 QwenClient.java                  Qwen2.5(Ollama) 호출·프롬프트 (과목 초안: 제목·일수·주제)
+│  ├─ 📄 QwenClient.java                  Qwen2.5(Ollama) 호출·프롬프트 (과목 초안: 제목·일수·주제, 같은 설문이면 같은 결과가 나오게 프롬프트로 seed 고정)
 │  ├─ 📄 DailyPointPlanner.java           과목 기간을 공부하는 날 기준으로 나눠 날짜 배정, 날마다 주제·복습 (공부하지 않는 날은 휴식 표시)
 │  └─ 📄 AiPlanValidator.java             설문 검사·AI 초안 다듬기(과목 최대 5개)·서버 플랜 검증(기간·연속성)
 └─ 📁 dto/
@@ -386,7 +386,9 @@
 │  └─ 📄 RecommendationServiceTest.java    기준 사례 30개·보유 자격·학부 합산
 ├─ 📁 user/  [최기완]
 │  ├─ 📄 UserServiceTest.java              정지 자동 해제·정지 검증·닉네임 중복
-│  └─ 📄 WithdrawalServiceTest.java        탈퇴 신청(비밀번호·대기·토큰 폐기)·중복·철회
+│  └─ 📄 WithdrawalServiceTest.java        탈퇴 신청(비밀번호·대기·토큰 폐기)·중복·철회·유예 끝난 계정 정리
+├─ 📁 favorite/  [최기완]
+│  └─ 📄 FavoriteServiceTest.java          찜 등록·중복·없는 종목·해제·목록·추천 카드용 코드·탈퇴 시 전체 삭제
 ├─ 📁 passstory/  [최기완]
 │  ├─ 📄 PassStoryRequestValidationTest.java  합격 점수·응시일 입력 검증
 │  └─ 📄 PassStoryServiceTest.java         수정 잠금·재검토 대기·권한·삭제·숨김 글 조회·자격증별 1개·관리자 상태 변경
@@ -395,17 +397,19 @@
 ├─ 📁 rank/  [최기완]
 │  └─ 📄 RankServiceTest.java              자격증 수별 등급 경계·승급 판정
 ├─ 📁 targetexam/  [박준성]
-│  └─ 📄 TargetExamServiceTest.java        추가·수정(시험일·색)·삭제·색 중복·5개 제한·AI 플랜용 자동 추가
+│  └─ 📄 TargetExamServiceTest.java        추가·수정(시험일·색)·삭제·색 중복(대소문자 무시)·5개 제한·AI 플랜용 자동 추가, 검사용 조회 횟수
 ├─ 📁 planner/  [박준성]
 │  ├─ 📄 PlannerServiceTest.java           일정바·세부 일정·개인 일정, 기간 겹침·개인 일정 5개 제한, AI 플랜 저장(전체 교체), 그날의 일정(일정바별 세부 일정·휴식 제외·시험일·순서)
-│  └─ 📄 ScheduleLimitValidatorTest.java   목표 자격증 5개·개인 일정 1개 제한
+│  ├─ 📄 ScheduleLimitValidatorTest.java   목표 자격증 5개·개인 일정 1개 제한
+│  └─ 📄 DailyIdiomServiceTest.java        사자성어 순환, 처음 한 번만 DB에서 읽기, 데이터 없으면 404
 ├─ 📁 memo/  [박준성]
 │  └─ 📄 MemoServiceTest.java              500자·30줄·서식 정리·버전 충돌·삭제 후 다시 쓰기·권한
 ├─ 📁 aiplanner/service/  [박준성]
 │  ├─ 📄 AiPlannerServiceTest.java         생성·저장, AI 실패 시 저장 안 함, 중복 요청 429
 │  ├─ 📄 AiPlanValidatorTest.java          설문 날짜·요일, 초안 다듬기(최대 5과목), 플랜 연속성
 │  ├─ 📄 DailyPointPlannerTest.java        공부하는 날 기준 기간 배분·휴식·복습 반복
-│  └─ 📄 QwenClientTest.java               응답 JSON 읽기·프롬프트
+│  ├─ 📄 QwenClientTest.java               응답 JSON 읽기·프롬프트·seed
+│  └─ 📄 QwenConsistencyManualTest.java    같은 설문으로 여러 번 생성해 결과 비교 (실제 AI 호출, AI_MANUAL=true일 때만 실행)
 └─ 📁 (각 패키지)/                          담당자가 같은 구조로 추가 (예: planner/ScheduleLimitValidatorTest.java)
 ```
 
@@ -460,7 +464,7 @@
 | auth 로그인 | `UserService.cancelWithdrawal` (최기완) | 탈퇴 대기 계정이 로그인하면 자동 철회 | AUTH-02·04 |
 | auth 토큰 재발급·비밀번호 변경 | `UserService.getUser` (최기완) | 회원 조회 (변경은 현재 비밀번호 확인) | AUTH-02·06 |
 | user 탈퇴·비밀번호 변경, admin 정지 | `AuthService.revokeAllTokens` (유다연) | 로그인 토큰 전체 폐기 | AUTH-04·05·06, ADMIN-07 |
-| user 탈퇴 확정 (구현 전, 현재 호출 안 함) | `FavoriteService.deleteAllByUser` (최기완), `TargetExamService.deleteAllByUser` · `PlannerService.deleteAllByUser` (박준성) | 개인 데이터 삭제 (회원 행은 비식별 처리, 글·문의는 남음) | AUTH-04 |
+| user 탈퇴 확정 (매일 04:00 스케줄러) | `FavoriteService.deleteAllByUser` (최기완), `TargetExamService.deleteAllByUser` · `PlannerService.deleteAllByUser` (박준성), `InquiryService.deleteAllByUser` (황정규) | 개인 데이터 삭제 (회원 행은 닉네임만 남기고 비식별 처리, 합격수기·신고 이력·저격 등급은 남음) | AUTH-04 |
 | user 회원정보 | `OptionService.getSchoolNames` (이은아) | 대학·학부·학과 표시명 | AUTH-03 |
 | planner, memo | `TargetExamService.validateOwner` (박준성) | 내 목표 자격증인지 확인 | CF-04-01·07·14 |
 | planner (`ScheduleLimitValidator`) | `TargetExamRepository.countByUserId` (박준성) | 목표 자격증 5개 제한 계산 | CF-04-16 |

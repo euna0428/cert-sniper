@@ -9,7 +9,7 @@
 | AUTH-01 | 회원가입 및 온보딩 | 유다연 | VIEW-02 | pages/Auth | POST /api/v1/auth/register · GET /auth/nickname-check · POST /auth/email-code · /auth/email-verify | auth, user | users, user_certificates (인증코드는 백엔드 메모리) |
 | AUTH-02 | 로그인 / 로그아웃 | 유다연 | VIEW-03 | pages/Auth | POST /api/v1/auth/login · /auth/token-refresh · /auth/logout | auth | users, user_tokens |
 | AUTH-03 | 회원정보 조회·변경 | 최기완 | VIEW-11 | pages/MyPage | GET · PATCH /api/v1/users/me | user | users, user_certificates |
-| AUTH-04 | 회원 탈퇴 (현재 비밀번호 확인 → 7일 유예, 유예 중 철회·로그인하면 자동 철회. 7일 후 계정 정리는 구현 전) | 최기완 | VIEW-11 | pages/MyPage | POST · DELETE /api/v1/users/me/withdrawal | user, auth | users, account_status_histories, user_tokens |
+| AUTH-04 | 회원 탈퇴 (현재 비밀번호 확인 → 7일 유예, 유예 중 로그인하면 자동 철회(로그인 화면에서 철회 안내 팝업, 마이페이지 철회 버튼 없음). 7일 후 매일 04:00 정리: 합격수기와 닉네임만 남기고 찜·목표 자격증·플래너·메모·문의·보유 자격증 삭제, 이메일·이름·비밀번호·학력은 비식별) | 최기완 | VIEW-11 | pages/MyPage | POST · DELETE /api/v1/users/me/withdrawal | user, auth | users, account_status_histories, user_tokens, user_certificates, favorites, target_exams, planners, inquiries |
 | AUTH-05 | 비밀번호 재설정 | 유다연 | VIEW-04 | pages/Auth | POST /api/v1/auth/email-code · /auth/email-verify · /auth/password-reset | auth | users (인증코드는 백엔드 메모리) |
 | AUTH-06 | 비밀번호 변경(마이페이지) | 최기완 | VIEW-11 | pages/MyPage | POST /api/v1/auth/email-code · /auth/email-verify · PATCH /auth/password | auth | users (인증코드는 백엔드 메모리) |
 | CF-00-01 | 공통 헤더 및 메뉴 이동 | 유다연 | 공통 | components/common, router | POST /api/v1/auth/logout | global/security | (저장 없음) |
@@ -57,12 +57,12 @@
 | CF-04-14 | 자격증 일정 등록·수정 팝업 (일정명 30자 · 세부 일정 50자, 수정 중 글자 수 표시) | 박준성 | VIEW-07 | pages/Planner | POST /api/v1/planner/bars · PATCH /planner/bars/{id} · POST /planner/bars/{id}/milestones | planner | planner_bars, planner_milestones |
 | CF-04-15 | 당일 일정(마일스톤) | 박준성 | VIEW-07 | pages/Planner | POST /api/v1/planner/bars/{id}/milestones · PATCH · DELETE /planner/milestones/{id} | planner | planner_milestones |
 | CF-04-16 | 일정 개수 제한 (목표 자격증 5개 + 개인 일정 1개, 자격증마다 학습 과목 5개, 같은 자격증 안에서 기간 겹침 금지, 개인 일정은 같은 날 최대 5개까지 겹침 허용) | 박준성 | VIEW-07·08 | pages/Planner, pages/AiPlanner | (목표 자격증·개인 일정 추가 API에서 검사, 409 LIMIT_EXCEEDED. 기간 겹침·개인 일정 5개는 화면과 일정바 추가·수정 API 모두 검사(400 VALIDATION_ERROR), 과목 수는 화면에서 검사) | planner, targetexam | target_exams, personal_schedules, planner_bars |
-| CF-04-17 | 메모 편집·서식 (팝업 없이 같은 칸에서 편집, 500자 · 30줄 초과 입력 차단, 완료를 눌러야 저장(저장 알림, 자동 저장 없음), 취소는 사라짐 확인 후 되돌림, 보기 중 삭제(확인), 수정 중 자격증 변경·메뉴 이동은 나가기 안내, 서식 단축키 맥 ⌘·윈도우 Ctrl) | 박준성 | VIEW-07 | pages/Planner | PUT · DELETE /api/v1/target-exams/{id}/memo | memo | memos |
+| CF-04-17 | 메모 편집·서식 (팝업 없이 같은 칸에서 편집, 500자 · 30줄 초과 입력 차단, 완료를 눌러야 저장(저장 알림, 자동 저장 없음), 취소는 사라짐 확인 후 되돌림, 보기 중 삭제(확인), 수정 중 자격증 변경·메뉴 이동은 나가기 안내, 서식 단축키 맥 ⌘·윈도우 Ctrl, 줄 맨 앞 "- "·"* "·"1. " 입력 시 목록으로 자동 변환) | 박준성 | VIEW-07 | pages/Planner | PUT · DELETE /api/v1/target-exams/{id}/memo | memo | memos |
 | CF-04-18 | 개인(일반) 일정 (회원당 1개, 타임라인 맨 위 한 줄, 겹치는 일정바는 위층으로 쌓음(최대 5층, 층마다 연하기를 섞어 구분, 일정 이름은 마우스를 올리면 표시). 개인 일정 삭제 API는 화면에서 사용 안 함, 일정바 삭제로 관리) | 박준성 | VIEW-07 | pages/Planner | POST /api/v1/planner/personal-schedules · PATCH /planner/personal-schedules/{id} | planner | personal_schedules |
 | CF-04-19 | 타임라인·사자성어 표시 | 박준성 | VIEW-07 | pages/Planner | GET /api/v1/daily-idiom | planner | daily_idioms |
 | CF-06-01 | AI 플래너 진입 (새 자격증이면 목표 자격증 5개 제한 검사) | 박준성 | VIEW-08 | pages/AiPlanner | GET /api/v1/target-exams · POST /api/v1/ai-planner | aiplanner, targetexam | target_exams |
-| CF-06-02 | 설문 입력 (7항목을 한 화면에서) | 박준성 | VIEW-08 | pages/AiPlanner | POST /api/v1/ai-planner | aiplanner | qualification_exam_schedules |
-| CF-06-03 | AI 플랜 생성 요청 (Qwen2.5는 과목 초안만, 날짜는 서버가 공부하는 날 기준으로 배정) | 박준성 | VIEW-08 | pages/AiPlanner | POST /api/v1/ai-planner | aiplanner | qualifications (시험과목) |
+| CF-06-02 | 설문 입력 (7항목을 한 화면에서, 나가기 버튼, 작성 중·생성 중 나가기 안내) | 박준성 | VIEW-08 | pages/AiPlanner | POST /api/v1/ai-planner | aiplanner | qualification_exam_schedules |
+| CF-06-03 | AI 플랜 생성 요청 (Qwen2.5는 과목 초안만, 날짜는 서버가 공부하는 날 기준으로 배정, 같은 설문이면 같은 결과(seed 고정), 생성 중 단계 안내) | 박준성 | VIEW-08 | pages/AiPlanner | POST /api/v1/ai-planner | aiplanner | qualifications (시험과목) |
 | CF-06-04 | AI 결과 검증 | 박준성 | VIEW-08 | pages/AiPlanner | POST /api/v1/ai-planner | aiplanner | (저장 없음) |
 | CF-06-05 | 플랜 저장 및 다이어리 이동 (이미 목표면 확인 후 그 자격증 일정 전체 교체) | 박준성 | VIEW-08·07 | pages/AiPlanner, pages/Planner | POST /api/v1/ai-planner | aiplanner | target_exams, planner_bars, planner_milestones |
 | CF-05-01 | 합격수기 목록 조회 | 최기완 | VIEW-09 | pages/PassStory | GET /api/v1/pass-stories | passstory | pass_stories |
